@@ -927,10 +927,11 @@ void sptfCurrentlyPlaying() {
                 // Display song name
                 M5.Lcd.fillRect(0, 0, 320, 30, 0xffffff);
                 M5.Lcd.setTextColor(BLACK);
-                M5.Lcd.setTextFont(2);
+                //M5.Lcd.setTextFont(2);
+                M5.Lcd.setFont(&fonts::efontJA_14_b);
                 M5.Lcd.setTextSize(1);
                 M5.Lcd.setTextDatum(TC_DATUM);
-                M5.Lcd.drawString(json["item"]["name"].as<String>(), 160, 2);
+                M5.Lcd.drawString(json["item"]["name"].as<String>(), 160, 1);
 
                 // Display artists names
                 JsonArray arr = json["item"]["artists"];
@@ -946,10 +947,11 @@ void sptfCurrentlyPlaying() {
                         artists += a["name"].as<String>();
                     }
                 }
-                M5.Lcd.setTextFont(1);
+                //M5.Lcd.setTextFont(1);
+                M5.Lcd.setFont(&fonts::efontJA_12_b);
                 M5.Lcd.setTextSize(1);
                 M5.Lcd.setTextDatum(BC_DATUM);
-                M5.Lcd.drawString(artists, 160, 28);
+                M5.Lcd.drawString(artists, 160, 29);
 
                 // Display progress bar background
                 M5.Lcd.fillRect(0, 235, 320, 5, WHITE);
