@@ -18,6 +18,7 @@ pio init --ide clion --board m5stack-core-esp32
 #include "main.h"
 #include "config.h"
 #include "assets.h"
+#include "utility/led/LED_Strip_Class.hpp"
 
 #define WITH_PAJ7620
 #ifdef WITH_PAJ7620
@@ -52,6 +53,8 @@ uint16_t sptf_green = M5.Lcd.color565(30, 215, 96);
 
 SptfActions sptfAction = Iddle;
 
+constexpr int LED_DATA_PIN = 25;
+constexpr size_t LED_COUNT = 10;
 
 /**
  * Setup
@@ -305,6 +308,27 @@ void setup() {
     refresh_token = readRefreshToken();
 
     //-----------------------------------------------
+    // Initialize LEDs
+    //-----------------------------------------------
+    auto busled = std::make_shared<m5::LedBus_RMT>();
+    auto buscfg = busled->getConfig();
+    buscfg.pin_data = LED_DATA_PIN;
+    busled->setConfig(buscfg);
+
+    auto led_strip = std::make_shared<m5::LED_Strip_Class>();
+    auto ledcfg = led_strip->getConfig();
+    ledcfg.led_count = LED_COUNT;
+    ledcfg.byte_per_led = 3;
+    ledcfg.color_order = m5::LED_Strip_Class::config_t::color_order_grb;
+    led_strip->setBus(busled);
+    led_strip->setConfig(ledcfg);
+
+    M5.Led.setLedInstance(led_strip);
+    M5.Led.setAutoDisplay(false);
+    M5.Led.begin();
+    M5.Led.setBrightness(80);
+
+    //-----------------------------------------------
     // End of setup
     //-----------------------------------------------
     M5.Lcd.fillScreen(BLACK);
@@ -365,16 +389,27 @@ void loop() {
 
     // M5Stack handler
     M5.update();
+    M5.Led.setAllColor(0, 255, 0);
+    M5.Led.display();
     if (M5.BtnA.wasPressed()) {
         sptfAction = Previous;
+        M5.Led.setAllColor(255, 0, 0);
+        M5.Led.display();
+        delay(1000);
     }
 
     if (M5.BtnB.wasPressed()) {
         sptfAction = Toggle;
+        M5.Led.setAllColor(255, 255, 255);
+        M5.Led.display();
+        delay(1000);
     }
 
     if (M5.BtnC.wasPressed()) {
         sptfAction = Next;
+        M5.Led.setAllColor(0, 0, 255);
+        M5.Led.display();
+        delay(1000);
     }
 
     // Spotify action handler
