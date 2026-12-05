@@ -67,6 +67,8 @@ void m5sEpitaph(const char *errMsg);
 String b64Encode(String str);
 String urlEncode(const char *str);
 String prettyBytes(uint32_t bytes);
+
+void drawBatery();
 //@formatter:on
 
 #endif // M5SPOT_MAIN_H

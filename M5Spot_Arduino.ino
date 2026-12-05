@@ -390,6 +390,7 @@ void loop() {
     // M5Stack handler
     M5.update();
     M5.Led.setAllColor(0, 255, 0);
+    M5.Led.setBrightness(75);
     M5.Led.display();
     if (M5.BtnA.wasPressed()) {
         sptfAction = Previous;
@@ -966,7 +967,7 @@ void sptfCurrentlyPlaying() {
                 M5.Lcd.setFont(&fonts::efontJA_14_b);
                 M5.Lcd.setTextSize(1);
                 M5.Lcd.setTextDatum(TC_DATUM);
-                M5.Lcd.drawString(json["item"]["name"].as<String>(), 160, 1);
+                M5.Lcd.drawString(json["item"]["name"].as<String>(), 140, 1);
 
                 // Display artists names
                 JsonArray arr = json["item"]["artists"];
@@ -990,6 +991,7 @@ void sptfCurrentlyPlaying() {
 
                 // Display progress bar background
                 M5.Lcd.fillRect(0, 235, 320, 5, WHITE);
+                drawBattery ();
 
             }
 
@@ -1086,12 +1088,29 @@ void handleGesture() {
 }
 #endif
 
+
+void drawBattery(){
+    int level = M5.Power.getBatteryLevel(); //0 a 100
+    char txt[8];
+    if (level < 0) snprintf(txt, sizeof(txt), "--%%");
+    else snprintf(txt,sizeof(txt),"%s%d%%", M5.Power.isCharging() ? "+" : "", level);
+
+    M5.Lcd.fillRect(278,0,42,12, WHITE); // borra el valora anterior
+    M5.Lcd.setFont(&fonts::efontJA_12_b);
+    M5.Lcd.setTextSize(1);
+    M5.Lcd.setTextColor(level >= 0 && level < 20 ? RED : BLACK, WHITE);
+    M5.Lcd.setTextDatum(TR_DATUM); //ancla arriba - derecha
+    M5.Lcd.drawString(txt, 318 , 2);
+}
+
+
 /**
  * Display bytes in a pretty format
  *
  * @param Bytes value
  * @return Bytes value prettified
  */
+
 String prettyBytes(uint32_t bytes) {
 
     const char *suffixes[7] = {"B", "KB", "MB", "GB", "TB", "PB", "EB"};
@@ -1125,4 +1144,5 @@ void m5sEpitaph(const char *errMsg) {
         ArduinoOTA.handle();
         yield();
     }
+    
 }
