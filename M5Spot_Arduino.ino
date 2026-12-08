@@ -77,11 +77,6 @@ void setup() {
     char title[17];
     snprintf(title, sizeof(title), "M5Spot v%s", M5S_VERSION);
 
-#ifdef WITH_PAJ7620
-    Wire.begin(32, 33);                  // Grove A del Core2 (puerto I2C 0)
-    gesture_ok = gesture.begin(&Wire);   // 1 = OK
-    M5S_DBG(gesture_ok ? "PAJ7620 OK\n" : "PAJ7620 no encontrado\n");
-#endif
 
     //-----------------------------------------------
     // Initialize SD card
@@ -383,14 +378,7 @@ void loop() {
         }
     }
 
-    #ifdef WITH_PAJ7620
-        static uint32_t last_gesture_ms = 0;
-        if (gesture_ok && cur_millis - last_gesture_ms >= 50) {
-            last_gesture_ms = cur_millis;
-            handleGesture();
-        }
-    #endif
-
+    //Scroll
     static uint32_t last_scroll_ms = 0;
     if (scroll_ok && cur_millis - last_scroll_ms >= 300) {
         last_scroll_ms = cur_millis;
