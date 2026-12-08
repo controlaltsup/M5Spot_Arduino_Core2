@@ -30,7 +30,7 @@ int sptf_volume = 50;
 #endif
 
 #include "M5UnitScroll.h"
-UNIT_SCROLL scroll;
+M5UnitScroll scroll;
 bool scroll_ok = false;
 
 // MISC GLOBALS
@@ -77,7 +77,13 @@ void setup() {
     char title[17];
     snprintf(title, sizeof(title), "M5Spot v%s", M5S_VERSION);
 
-
+    //-----------------------------------------------
+    // Initialize Scroll
+    //-----------------------------------------------
+  
+    scroll_ok = scroll.begin(&Wire, 0x40, 32, 33, 400000);
+    Serial.printf("Scroll: %s\n", scroll_ok ? "OK" : "NO encontrado");
+    
     //-----------------------------------------------
     // Initialize SD card
     //-----------------------------------------------
@@ -380,11 +386,19 @@ void loop() {
 
     //Scroll
     static uint32_t last_scroll_ms = 0;
+    static uint32_t scroll_led_ms = 0;
     if (scroll_ok && cur_millis - last_scroll_ms >= 300) {
         last_scroll_ms = cur_millis;
         int16_t inc = scroll.getIncEncoderValue();
-        if (inc != 0) sptfSetVolume(sptf_volume + inc * 2);
-    }   
+        if (inc != 0) {
+            scroll.setLEDColor(inc > 0 ? 0x00FF00 : 0xFF0000);  // verde sube, rojo baja
+            scroll_led_ms = cur_millis;
+            sptfSetVolume(sptf_volume + inc * 2);
+        } else if (scroll_led_ms && cur_millis - scroll_led_ms >= 500) {
+            scroll.setLEDColor(0x000000);  // apagar
+            scroll_led_ms = 0;
+        }
+    }  
 
     // M5Stack handler
     M5.update();
