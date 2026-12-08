@@ -32,6 +32,7 @@ int sptf_volume = 50;
 #include "M5UnitScroll.h"
 M5UnitScroll scroll;
 bool scroll_ok = false;
+uint32_t vol_bar_ms = 0;
 
 // MISC GLOBALS
 
@@ -83,7 +84,7 @@ void setup() {
   
     scroll_ok = scroll.begin(&Wire, 0x40, 32, 33, 400000);
     Serial.printf("Scroll: %s\n", scroll_ok ? "OK" : "NO encontrado");
-    
+
     //-----------------------------------------------
     // Initialize SD card
     //-----------------------------------------------
@@ -400,6 +401,27 @@ void loop() {
         }
     }  
 
+    // Borrar la barra de volumen a los 3 segundos
+    if (vol_bar_ms && millis() - vol_bar_ms >= 3000) {
+        M5.Lcd.fillRect(0, 230, 320, 5, WHITE);
+        M5.Lcd.drawJpgFile(SD, "/albart.jpg", 10, 230, 300, 5, 0, 200);
+        vol_bar_ms = 0;
+    }
+
+
+    // Botón del Scroll: play/pausa
+    static uint32_t last_btn_ms = 0;
+    static bool btn_prev = false;
+    if (scroll_ok && cur_millis - last_btn_ms >= 50) {
+        last_btn_ms = cur_millis;
+        bool btn = scroll.getButtonStatus();   // true = pulsado
+        if (btn && !btn_prev) {
+            sptfAction = Toggle;
+            scroll.setLEDColor(0xFFFFFF);      // destello blanco
+            scroll_led_ms = cur_millis;
+        }
+        btn_prev = btn;
+    }
     // M5Stack handler
     M5.update();
     M5.Led.setAllColor(0, 255, 0);
@@ -1073,11 +1095,7 @@ void sptfToggle() {
 
 
 
-/**
- * Gesture handler
- */
 
-#ifdef WITH_PAJ7620
 
 void sptfSetVolume(int vol) {
     vol = constrain(vol, 0, 100);
@@ -1088,23 +1106,12 @@ void sptfSetVolume(int vol) {
         sptf_volume = vol;
         M5.Lcd.fillRect(0, 230, 320, 5, BLACK);                   // barrita de volumen
         M5.Lcd.fillRect(0, 230, 320 * vol / 100, 5, sptf_green);
+        vol_bar_ms = millis();
     } else {
         eventsSendError(response.httpCode, "Spotify volume error", response.payload.c_str());
     }
 }
 
-void handleGesture() {
-    switch (gesture.readGesture()) {
-        case GES_LEFT:     sptfAction = Previous; break;
-        case GES_RIGHT:    sptfAction = Next;     break;
-        case GES_UP:       sptfAction = Toggle;   break;
-        case GES_DOWN:     sptfAction = Toggle;   break;
-        case GES_FORWARD:  sptfSetVolume(sptf_volume + 10); break;  // acercar
-        case GES_BACKWARD: sptfSetVolume(sptf_volume - 10); break;  // alejar
-        default: break;
-    }
-}
-#endif
 
 
 void drawBattery(){
