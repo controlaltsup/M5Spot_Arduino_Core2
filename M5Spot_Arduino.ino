@@ -29,7 +29,7 @@ bool gesture_ok = false;
 int sptf_volume = 50;
 #endif
 
-#include "UNIT_SCROLL.h"
+#include "M5UnitScroll.h"
 UNIT_SCROLL scroll;
 bool scroll_ok = false;
 
