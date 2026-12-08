@@ -952,13 +952,18 @@ void sptfCurrentlyPlaying() {
             // Get song ID
             const char *id = json["item"]["id"] | "";
             static char previousId[32] = {0};
+            static char previousAlbumId[32] = {0};
 
             // If song has changed, refresh display
             if (strcmp(id, previousId) != 0) {
                 strncpy(previousId, id, sizeof(previousId));
 
-                // Display album art
+                // Display album art only if album has changed
+            const char *albumId = json["item"]["album"]["id"] | "";
+            if (strcmp(albumId, previousAlbumId) != 0) {
+                strncpy(previousAlbumId, albumId, sizeof(previousAlbumId) - 1);
                 sptfDisplayAlbumArt(json["item"]["album"]["images"][1]["url"].as<String>());
+            }
 
                 // Display song name
                 M5.Lcd.fillRect(0, 0, 320, 30, 0xffffff);
