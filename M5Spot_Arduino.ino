@@ -29,6 +29,10 @@ bool gesture_ok = false;
 int sptf_volume = 50;
 #endif
 
+#include "UNIT_SCROLL.h"
+UNIT_SCROLL scroll;
+bool scroll_ok = false;
+
 // MISC GLOBALS
 
 WiFiMulti wifiMulti;
@@ -386,6 +390,13 @@ void loop() {
             handleGesture();
         }
     #endif
+
+    static uint32_t last_scroll_ms = 0;
+    if (scroll_ok && cur_millis - last_scroll_ms >= 300) {
+        last_scroll_ms = cur_millis;
+        int16_t inc = scroll.getIncEncoderValue();
+        if (inc != 0) sptfSetVolume(sptf_volume + inc * 2);
+    }   
 
     // M5Stack handler
     M5.update();
