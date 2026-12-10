@@ -82,7 +82,11 @@ void setup() {
     // Initialize Scroll
     //-----------------------------------------------
   
-    scroll_ok = scroll.begin(&Wire, 0x40, 32, 33, 400000);
+    // La Scroll Unit tarda en arrancar: reintentar hasta ~2 s
+    for (int i = 0; i < 20 && !scroll_ok; i++) {
+        scroll_ok = scroll.begin(&Wire, 0x40, 32, 33, 100000);
+        if (!scroll_ok) delay(100);
+    }
     Serial.printf("Scroll: %s\n", scroll_ok ? "OK" : "NO encontrado");
 
     //-----------------------------------------------
