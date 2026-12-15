@@ -188,6 +188,8 @@ void setup() {
     M5.Lcd.printf(" AP MAC:    %s\n", WiFi.softAPmacAddress().c_str());
     M5.Lcd.printf(" Chip size: %s\n", prettyBytes(ESP.getFlashChipSize()).c_str());
     M5.Lcd.printf(" Free heap: %s\n", prettyBytes(ESP.getFreeHeap()).c_str());
+    M5.Lcd.printf(" Battery:   %d%%\n", M5.Power.getBatteryLevel());
+    
 
     M5.Lcd.setFreeFont(&FreeSans9pt7b);
     M5.Lcd.setTextColor(sptf_green);
