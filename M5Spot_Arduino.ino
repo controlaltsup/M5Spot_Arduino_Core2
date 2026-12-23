@@ -3,7 +3,6 @@ pio platform update
 pio init --ide clion --board m5stack-core-esp32
 */
 
-#include <SD.h>
 #include <M5Unified.h>
 #include <WiFiClientSecure.h>
 #include <Arduino.h>
@@ -33,6 +32,10 @@ int sptf_volume = 50;
 M5UnitScroll scroll;
 bool scroll_ok = false;
 uint32_t vol_bar_ms = 0;
+
+// Carátula actual (JPEG) guardada en memoria
+uint8_t *art_buf = nullptr;
+size_t art_len = 0;
 
 // MISC GLOBALS
 
@@ -89,14 +92,7 @@ void setup() {
     }
     Serial.printf("Scroll: %s\n", scroll_ok ? "OK" : "NO encontrado");
 
-    //-----------------------------------------------
-    // Initialize SD card
-    //-----------------------------------------------
 
-    // Core2: microSD on the shared SPI bus, CS = GPIO4
-    if (!SD.begin(GPIO_NUM_4, SPI, 25000000)) {
-        m5sEpitaph("Insert a microSD card");
-    }
 
     //-----------------------------------------------
     // Initialize Wifi
@@ -410,7 +406,9 @@ void loop() {
     // Borrar la barra de volumen a los 3 segundos
     if (vol_bar_ms && millis() - vol_bar_ms >= 3000) {
         M5.Lcd.fillRect(0, 230, 320, 5, WHITE);
-        M5.Lcd.drawJpgFile(SD, "/albart.jpg", 10, 230, 300, 5, 0, 200);
+        M5.Lcd.setClipRect(0, 230, 320, 5);   // repintar solo esa franja
+        drawAlbumArt();
+        M5.Lcd.clearClipRect();
         vol_bar_ms = 0;
     }
 
@@ -671,6 +669,14 @@ String readRefreshToken() {
  *
  * @param url
  */
+
+void drawAlbumArt() {
+    if (art_buf) {
+        M5.Lcd.drawJpg(art_buf, art_len, 0, 30, 320, 205, 0, 0, -1.0f, 0.0f, middle_center);
+    }
+}
+
+
 void sptfDisplayAlbumArt(String url) {
     uint32_t ts = micros();
     M5S_DBG("\n> [%d] sptfDisplayAlbumArt(%s)\n", ts, url.c_str());
@@ -680,62 +686,57 @@ void sptfDisplayAlbumArt(String url) {
     http.begin(url);
     int httpCode = http.GET();
 
-    if (httpCode > 0) {
-        if (httpCode == HTTP_CODE_OK) {
-
-            const char filename[] = "/albart.jpg";
-
-            SD.remove(filename);
-
-            File file = SD.open(filename, FILE_APPEND);
-            if (!file) {
-                M5S_DBG("  [%d] File open failed\n", ts);
-                eventsSendError(500, "File open failed");
-                http.end();
-                return;
-            }
-
-            WiFiClient *stream = http.getStreamPtr();
-            int jpgSize = http.getSize();
-            if (jpgSize < 0) {
-                M5S_DBG("  [%d] Unable to get JPEG size\n", ts);
-                eventsSendError(500, "Unable to get JPEG size");
-                http.end();
-                return;
-            }
-            uint16_t buffSize = 1024;
-            uint8_t buff[buffSize] = {0};
-
-            while (http.connected() && jpgSize > 0) {
-                int availableSize = stream->available();
-                if (availableSize > 0) {
-
-                    // Read data from stream into buffer
-                    int B = stream->readBytes(buff, (size_t) min(availableSize, buffSize));
-
-                    // Write buffer to file
-                    file.write(buff, (size_t) B);
-
-                    jpgSize -= B;
-                }
-                delay(10);
-            }
-            file.close();
-
-            // Display album art
-            M5.Lcd.fillScreen(WHITE);
-            M5.Lcd.drawJpgFile(SD, filename, 10, 30);
-
-        } else {
-            M5S_DBG("  [%d] Unable to get album art: %s\n", ts, http.errorToString(httpCode).c_str());
-            eventsSendError(httpCode, "Unable to get album art", http.errorToString(httpCode).c_str());
-        }
-    } else {
+    if (httpCode != HTTP_CODE_OK) {
         M5S_DBG("  [%d] Unable to get album art: %s\n", ts, http.errorToString(httpCode).c_str());
         eventsSendError(httpCode, "Unable to get album art", http.errorToString(httpCode).c_str());
+        http.end();
+        return;
     }
 
+    int jpgSize = http.getSize();
+    if (jpgSize <= 0) {
+        M5S_DBG("  [%d] Unable to get JPEG size\n", ts);
+        eventsSendError(500, "Unable to get JPEG size");
+        http.end();
+        return;
+    }
+
+    // PSRAM; si no está activada, memoria normal
+    uint8_t *buf = (uint8_t *) ps_malloc(jpgSize);
+    if (!buf) buf = (uint8_t *) malloc(jpgSize);
+    if (!buf) {
+        eventsSendError(500, "Not enough memory for album art");
+        http.end();
+        return;
+    }
+
+    WiFiClient *stream = http.getStreamPtr();
+    int got = 0;
+    uint32_t last_data_ms = millis();
+    while (got < jpgSize && http.connected() && millis() - last_data_ms < 5000) {
+        int n = stream->available() > 0 ? stream->read(buf + got, jpgSize - got) : 0;
+        if (n > 0) {
+            got += n;
+            last_data_ms = millis();
+        } else {
+            delay(1);
+        }
+    }
     http.end();
+
+    if (got < jpgSize) {
+        free(buf);
+        eventsSendError(500, "Album art download incomplete");
+        return;
+    }
+
+    // Sustituir la carátula anterior por la nueva
+    free(art_buf);
+    art_buf = buf;
+    art_len = jpgSize;
+
+    M5.Lcd.fillScreen(WHITE);
+    drawAlbumArt();
 }
 
 
